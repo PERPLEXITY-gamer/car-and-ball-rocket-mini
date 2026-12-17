@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Rocket Mini | كرة السيارات</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#07101f;font-family:Tahoma,Arial,sans-serif;color:#fff}
+  #game{display:block;width:100%;height:100%}
+  .hud{position:fixed;top:14px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:18px;
+    background:#07101fcc;border:1px solid #ffffff20;border-radius:14px;padding:8px 20px;backdrop-filter:blur(8px);font-size:.85rem;z-index:2}
+  .score{display:flex;align-items:center;gap:10px;font-size:1.5rem;font-weight:800}
+  .blue{color:#58b6ff}.orange{color:#ff9d3d}
+  .timer{font-variant-numeric:tabular-nums;color:#cbd8ee;min-width:54px;text-align:center}
+  .controls{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);font-size:.72rem;color:#a9bad6;background:#07101fb0;
+    border:1px solid #ffffff15;padding:7px 15px;border-radius:10px;white-space:nowrap;z-index:2}
+  .overlay{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+    background:radial-gradient(circle at 50% 40%,#0c2340ee,#030812f5);z-index:5;padding:20px;transition:.25s}
+  .overlay.hide{opacity:0;pointer-events:none}
+  .logo{font-size:clamp(2rem,7vw,3.6rem);font-weight:900;letter-spacing:-1px;margin-bottom:2px}
+  .logo span{color:#ff9d3d}
+  .sub{color:#8da4c4;font-size:.9rem;margin-bottom:22px}
+  .keys{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;font-size:.78rem;color:#b8c9e4;margin-bottom:8px}
+  .keys span{border:1px solid #ffffff22;background:#0c1b30;border-radius:7px;padding:6px 10px}
+  button{margin-top:20px;padding:13px 40px;border:0;border-radius:12px;background:linear-gradient(135deg,#ffb24d,#ff7a18);
+    color:#1b0c00;font-family:inherit;font-weight:900;font-size:1rem;cursor:pointer;box-shadow:0 8px 30px #ff7a1844;transition:.2s}
+  button:hover{transform:translateY(-2px);filter:brightness(1.08)}
+  #msg{position:fixed;top:34%;left:50%;transform:translate(-50%,-50%) scale(.7);font-size:clamp(2rem,8vw,4rem);font-weight:900;
+    opacity:0;pointer-events:none;text-shadow:0 5px 30px #000;z-index:3;transition:.2s}
+  #msg.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+  @media(max-width:600px){.controls{display:none}.hud{gap:10px;padding:6px 12px}.score{font-size:1.2rem}}
+
+  #touchControls{display:none;position:fixed;inset:auto 0 12px 0;justify-content:space-between;padding:0 16px;z-index:4;pointer-events:none}
+  .tpad{display:flex;gap:10px;align-items:flex-end;pointer-events:auto}
+  .tpad.left{flex-direction:column}
+  .tpad.right{align-items:center}
+  .tbtn{
+    width:64px;height:64px;border-radius:50%;border:2px solid #ffffff35;
+    background:#10233dcc;color:#fff;font-size:1.3rem;font-family:inherit;font-weight:800;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    touch-action:none;user-select:none;backdrop-filter:blur(6px);
+    box-shadow:0 6px 18px #0006,inset 0 1px 0 #ffffff22;
+  }
+  .tbtn small{font-size:.52rem;font-weight:400;color:#a9bfdc;margin-top:1px}
+  .tbtn:active,.tbtn.pressed{background:#ff8a2acc;border-color:#ffd2a3;transform:scale(.94)}
+  .tbtn.jump{background:#1d5fa8cc;border-color:#7bc0ff;width:72px;height:72px}
+  @media (pointer:coarse),(max-width:900px){#touchControls{display:flex}}
+  @media (max-width:380px){.tbtn{width:56px;height:56px;font-size:1.1rem}.tbtn.jump{width:62px;height:62px}}
+
+  #boostWrap{position:fixed;top:72px;left:50%;transform:translateX(-50%);width:190px;height:14px;background:#07101fcc;
+    border:1px solid #ffffff25;border-radius:9px;overflow:hidden;z-index:2}
+  #boostFill{height:100%;width:0%;background:linear-gradient(90deg,#ffb24d,#ff6b00);transition:width .1s linear}
+  #boostWrap span{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:700;color:#fff;text-shadow:0 1px 3px #000}
+  .modeRow,.diffRow{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:6px 0}
+  .modeRow button,.diffRow button{margin:0;padding:9px 16px;font-size:.8rem;border-radius:9px;background:#0d1d32;color:#b9cbe5;
+    border:1px solid #ffffff20;box-shadow:none;font-weight:700}
+  .modeRow button.selected,.diffRow button.selected{background:#ff8a2a;color:#1b0c00;border-color:#ffd0a1}
+  .diffLabel{font-size:.7rem;color:#7e93b1;margin-top:10px}
+  #difficultyBox.hide{display:none}
+  .tbtn.boost{background:#a85d10cc;border-color:#ffbd73;width:64px;height:64px}
+  @media(max-width:600px){#boostWrap{top:58px;width:150px;height:12px}}
+
+  .garage{margin:4px 0 8px;background:#08152788;border:1px solid #ffffff14;border-radius:14px;padding:10px 14px;min-width:min(430px,92vw)}
+  .garageTitle{font-size:.68rem;color:#7e93b1;margin-bottom:6px;letter-spacing:.5px}
+  .carRow{display:flex;gap:7px;justify-content:center;margin-bottom:8px;flex-wrap:wrap}
+  .carCard{margin:0!important;padding:7px 12px!important;border-radius:9px!important;background:#0d1d32!important;border:1px solid #ffffff20!important;
+    color:#b9cbe5!important;box-shadow:none!important;display:flex;flex-direction:column;line-height:1.15;min-width:82px}
+  .carCard small{font-size:.52rem;color:#8297b5;font-weight:400}
+  .carCard.selected{background:#153a63!important;border-color:#58b6ff!important;color:#fff!important}
+  .carCard.selected small{color:#b7dbff}
+  .paintRow{display:flex;gap:9px;justify-content:center;align-items:center}
+  .swatch{width:24px!important;height:24px!important;min-width:24px;padding:0!important;margin:0!important;border-radius:50%!important;
+    border:2px solid #ffffff35!important;box-shadow:none!important}
+  .swatch.selected{border-color:#fff!important;transform:scale(1.2);box-shadow:0 0 12px #ffffff88!important}
+  .swatch:hover{transform:scale(1.12)}
+@media(max-height:680px){
+    .overlay{justify-content:flex-start;overflow-y:auto;padding-top:12px}
+    .logo{font-size:2rem}.sub{margin-bottom:8px}.keys{display:none}
+    .garage{margin:2px 0;padding:6px 10px}.garageTitle{margin-bottom:3px}
+    .carRow{margin-bottom:4px}.modeRow,.diffRow{margin:3px 0}
+    #difficultyBox .diffLabel{margin-top:5px}
+    #start{margin-top:8px;padding:9px 30px}
+  }
+
+  .camBadge{position:fixed;top:14px;right:14px;z-index:2;background:#07101fcc;border:1px solid #ffffff25;border-radius:9px;
+    padding:6px 11px;font-size:.68rem;color:#bcd2ee;backdrop-filter:blur(6px)}
+  .tbtn.cam{width:58px;height:58px;font-size:1rem;background:#173654cc;border-color:#6fa8d8}
+  @media(max-width:600px){.camBadge{top:auto;bottom:104px;right:12px;font-size:.6rem;padding:5px 8px}}
+
+  .tbtn.drift{background:#5a2b8acc;border-color:#c58cff;font-size:.7rem}
+  .tpad.right{display:grid;grid-template-columns:repeat(2,auto);gap:8px}
+  @media(max-width:600px){.tpad.right .tbtn{width:56px;height:56px}.tpad.right .tbtn.jump{width:56px;height:56px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud">
+  <div class="score"><span class="blue" id="blueScore">0</span><span style="font-size:.8rem;color:#8496b3">أنت</span></div>
+  <div class="timer" id="timer">2:00</div>
+  <div class="score"><span style="font-size:.8rem;color:#8496b3">الخصم</span><span class="orange" id="orangeScore">0</span></div>
+</div>
+
+<div class="camBadge" id="camBadge">🎥 كامرة الكرة</div>
+<div id="boostWrap"><div id="boostFill"></div><span>بوست</span></div>
+<div class="controls">W تسريع · S رجوع · A/D توجيه · Space قفز</div>
+<div id="msg"></div>
+
+<div class="overlay" id="overlay">
+  <div class="logo">ROCKET <span>MINI</span></div>
+  <p class="sub" id="overlaySub">اختر طريقة اللعب ثم ابدأ</p>
+  <div class="garage">
+    <div class="garageTitle">السيارة واللون</div>
+    <div class="carRow" id="carRow">
+      <button class="carCard selected" data-car="falcon">Falcon<small>متوازنة</small></button>
+      <button class="carCard" data-car="viper">Viper<small>سرعة أعلى</small></button>
+      <button class="carCard" data-car="phantom">Phantom<small>تسارع أعلى</small></button>
+    </div>
+    <div class="paintRow" id="paintRow">
+      <button class="swatch selected" data-color="2f8cff" style="background:#2f8cff"></button>
+      <button class="swatch" data-color="ff3b3b" style="background:#ff3b3b"></button>
+      <button class="swatch" data-color="7dff4d" style="background:#7dff4d"></button>
+      <button class="swatch" data-color="b45cff" style="background:#b45cff"></button>
+      <button class="swatch" data-color="00e5ff" style="background:#00e5ff"></button>
+      <button class="swatch" data-color="f2f6ff" style="background:#f2f6ff"></button>
+      <button class="swatch" data-color="252a34" style="background:#252a34"></button>
+    </div>
+  </div>
+  <div class="modeRow" id="modeRow">
+    <button data-mode="ai" class="selected">ضد الذكاء الاصطناعي</button>
+    <button data-mode="free">لعب حر</button>
+  </div>
+  <div id="difficultyBox">
+    <div class="diffLabel">مستوى الذكاء الاصطناعي</div>
+    <div class="diffRow" id="diffRow">
+      <button data-diff="easy">سهل</button>
+      <button data-diff="medium" class="selected">متوسط</button>
+      <button data-diff="hard">صعب</button>
+    </div>
+  </div>
+  <div class="keys"><span>W تسريع</span><span>S رجوع</span><span>A / D توجيه</span><span>Space قفز</span><span>Shift بوست</span><span>X درفت</span><span>مثلث / C كامرة</span><span>🎮 يد التحكم مدعومة</span></div>
+  <button id="start">ابدأ المباراة</button>
+</div>
+
+
+<div id="touchControls">
+  <div class="tpad left">
+    <button class="tbtn" data-key="KeyW">▲<small>تسريع</small></button>
+    <button class="tbtn" data-key="KeyS">▼<small>رجوع</small></button>
+  </div>
+  <div class="tpad right">
+    <button class="tbtn" data-key="KeyD">◀</button>
+    <button class="tbtn" data-key="KeyA">▶</button>
+    <button class="tbtn cam" id="camBtn">🎥<small>كام</small></button>
+    <button class="tbtn boost" data-key="ShiftLeft">بوست</button>
+    <button class="tbtn jump" data-key="Space">قفز</button>
+    <button class="tbtn drift" data-key="KeyX">درفت</button>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const canvas=document.getElementById('game');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.setSize(innerWidth,innerHeight);
+renderer.shadowMap.enabled=true;
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x071426);
+scene.fog=new THREE.Fog(0x071426,65,130);
+
+const camera=new THREE.PerspectiveCamera(58,innerWidth/innerHeight,.1,300);
+scene.add(new THREE.HemisphereLight(0xbdd9ff,0x101829,.95));
+const sun=new THREE.DirectionalLight(0xffffff,1.0);
+sun.position.set(20,40,10);sun.castShadow=true;
+sun.shadow.mapSize.set(1024,1024);
+sun.shadow.camera.left=-55;sun.shadow.camera.right=55;
+sun.shadow.camera.top=45;sun.shadow.camera.bottom=-45;
+scene.add(sun);
+
+const ARENA_X=40, ARENA_Z=25, GOAL_Z=8, GOAL_H=7, BALL_R=1.55;
+
+// ground
+const groundGeo=new THREE.PlaneGeometry(ARENA_X*2,ARENA_Z*2);
+const groundMat=new THREE.MeshLambertMaterial({color:0x123524});
+const ground=new THREE.Mesh(groundGeo,groundMat);
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+
+// midfield halves
+function half(color,x){
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(ARENA_X,ARENA_Z*2),new THREE.MeshLambertMaterial({color,transparent:true,opacity:.28}));
+  m.rotation.x=-Math.PI/2;m.position.set(x,.02,0);scene.add(m);
+}
+half(0x1b66b0,-ARENA_X/2); half(0xd06a1b,ARENA_X/2);
+
+// lines
+const lineMat=new THREE.MeshBasicMaterial({color:0xd9f7ff});
+function line(w,d,x,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,.03,d),lineMat);
+  m.position.set(x,.03,z);scene.add(m);
+}
+line(ARENA_X*2,.18,0,0);
+line(.18,ARENA_Z*2,0,0);
+const circle=new THREE.Mesh(new THREE.RingGeometry(6,6.18,48),lineMat);
+circle.rotation.x=-Math.PI/2;circle.position.y=.03;scene.add(circle);
+
+// walls
+const wallMat=new THREE.MeshLambertMaterial({color:0x1d3b57,transparent:true,opacity:.62});
+function wall(w,h,d,x,y,z){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),wallMat);
+  m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m;
+}
+wall(ARENA_X*2,8,.5,0,4,-ARENA_Z);
+wall(ARENA_X*2,8,.5,0,4,ARENA_Z);
+// end walls with goal opening
+wall(.5,8,ARENA_Z-GOAL_Z,-ARENA_X,4,-(GOAL_Z+ARENA_Z)/2);
+wall(.5,8,ARENA_Z-GOAL_Z,-ARENA_X,4,(GOAL_Z+ARENA_Z)/2);
+wall(.5,8,ARENA_Z-GOAL_Z,ARENA_X,4,-(GOAL_Z+ARENA_Z)/2);
+wall(.5,8,ARENA_Z-GOAL_Z,ARENA_X,4,(GOAL_Z+ARENA_Z)/2);
+
+// goals
+function goal(x,color){
+  const mat=new THREE.MeshLambertMaterial({color,emissive:color,emissiveIntensity:.18});
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(GOAL_Z*2,GOAL_H),mat);
+  back.rotation.y=x>0?-Math.PI/2:Math.PI/2;
+  back.position.set(x+(x>0?.1:-.1),GOAL_H/2,0);scene.add(back);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(.35,.35,GOAL_Z*2),mat);
+  top.position.set(x,GOAL_H,0);scene.add(top);
+  [-GOAL_Z,GOAL_Z].forEach(z=>{
+    const post=new THREE.Mesh(new THREE.BoxGeometry(.35,GOAL_H,.35),mat);
+    post.position.set(x,GOAL_H/2,z);scene.add(post);
+  });
+}
+goal(-ARENA_X,0x3d9dff);goal(ARENA_X,0xff8a2a);
+
+// ball
+function makeBallTexture(){
+  const c=document.createElement('canvas');c.width=512;c.height=256;
+  const x=c.getContext('2d');
+  const bg=x.createLinearGradient(0,0,0,256);
+  bg.addColorStop(0,'#ffffff');bg.addColorStop(.5,'#eaf1fb');bg.addColorStop(1,'#c9d7ea');
+  x.fillStyle=bg;x.fillRect(0,0,512,256);
+  x.strokeStyle='#9aabc2';x.lineWidth=2;
+  for(let i=0;i<6;i++){x.beginPath();x.moveTo(0,i*48+24);x.lineTo(512,i*48+24);x.stroke();}
+  function penta(cx,cy,r,rot){
+    x.beginPath();
+    for(let i=0;i<5;i++){const a=rot+i*Math.PI*2/5;const px=cx+Math.cos(a)*r,py=cy+Math.sin(a)*r;i?x.lineTo(px,py):x.moveTo(px,py);}
+    x.closePath();x.fillStyle='#17202e';x.fill();x.strokeStyle='#0b111a';x.lineWidth=2;x.stroke();
+  }
+  for(let row=0;row<5;row++)for(let col=0;col<10;col++){
+    const cx=col*54+(row%2?27:0)+20, cy=row*52+26;
+    penta(cx,cy,20,.3+(row+col)*.2);
+  }
+  const tex=new THREE.CanvasTexture(c);
+  tex.anisotropy=4;
+  return tex;
+}
+const ballMat=new THREE.MeshPhongMaterial({map:makeBallTexture(),shininess:95,specular:0xffffff});
+const ball=new THREE.Mesh(new THREE.SphereGeometry(BALL_R,36,26),ballMat);
+ball.castShadow=true;scene.add(ball);
+const ballGlow=new THREE.Mesh(new THREE.SphereGeometry(BALL_R*1.06,24,18),
+  new THREE.MeshBasicMaterial({color:0x7fc4ff,transparent:true,opacity:.14,side:THREE.BackSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+ball.add(ballGlow);
+const ballState={x:0,y:BALL_R,z:0,vx:0,vy:0,vz:0};
+
+// car factory
+const CAR_MODELS={
+  falcon:{name:'Falcon',speed:1.0,accel:1.0,turn:1.0,bodyW:3.3,bodyH:.62,bodyD:1.75,cabinW:1.45,spoilerW:1.9,wingY:1.34},
+  viper:{name:'Viper',speed:1.07,accel:.9,turn:.92,bodyW:3.55,bodyH:.75,bodyD:1.9,cabinW:1.3,spoilerW:2.25,wingY:1.5},
+  phantom:{name:'Phantom',speed:.96,accel:1.13,turn:1.08,bodyW:3.15,bodyH:.52,bodyD:1.62,cabinW:1.5,spoilerW:1.65,wingY:1.2}
+};
+let selectedCar='falcon', selectedColor=0x2f8cff;
+
+function makeCar(color,modelKey='falcon'){
+  const cfg=CAR_MODELS[modelKey]||CAR_MODELS.falcon;
+  const g=new THREE.Group();
+  const paint=new THREE.MeshPhongMaterial({color,shininess:95,specular:0xffffff});
+  const dark=new THREE.MeshPhongMaterial({color:0x111924,shininess:100});
+  const metal=new THREE.MeshPhongMaterial({color:0x9aa8bb,shininess:120});
+
+  const body=new THREE.Mesh(new THREE.BoxGeometry(cfg.bodyW,cfg.bodyH,cfg.bodyD),paint);
+  body.position.y=.68;body.castShadow=true;g.add(body);
+
+  const hood=new THREE.Mesh(new THREE.BoxGeometry(cfg.bodyW*.58,.16,cfg.bodyD*.82),paint);
+  hood.position.set(cfg.bodyW*.14,.99,0);hood.castShadow=true;g.add(hood);
+
+  const cabin=new THREE.Mesh(new THREE.BoxGeometry(cfg.cabinW,.62,cfg.bodyD*.7),dark);
+  cabin.position.set(-.22,1.24,0);cabin.castShadow=true;g.add(cabin);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(cfg.cabinW*.82,.1,cfg.bodyD*.62),paint);
+  roof.position.set(-.22,1.56,0);g.add(roof);
+
+  const wheelMat=new THREE.MeshLambertMaterial({color:0x0a0c10});
+  const rimMat=new THREE.MeshPhongMaterial({color:0xc5d3e6,shininess:140});
+  const wx=cfg.bodyW*.33, wz=cfg.bodyD/2-.02;
+  [[-wx,-wz],[wx,-wz],[-wx,wz],[wx,wz]].forEach(([x,z])=>{
+    const w=new THREE.Mesh(new THREE.CylinderGeometry(.47,.47,.34,14),wheelMat);
+    w.rotation.x=Math.PI/2;w.position.set(x,.47,z);w.castShadow=true;g.add(w);
+    const rim=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.36,10),rimMat);
+    rim.rotation.x=Math.PI/2;rim.position.set(x,.47,z);g.add(rim);
+  });
+
+  // front splitter + headlights
+  const splitter=new THREE.Mesh(new THREE.BoxGeometry(.28,.12,cfg.bodyD*.95),dark);
+  splitter.position.set(cfg.bodyW/2+.06,.42,0);g.add(splitter);
+  [-.52,.52].forEach(z=>{
+    const light=new THREE.Mesh(new THREE.BoxGeometry(.08,.16,.34),new THREE.MeshBasicMaterial({color:0xdff4ff}));
+    light.position.set(cfg.bodyW/2+.02,.73,z);g.add(light);
+  });
+  // tail lights
+  [-.5,.5].forEach(z=>{
+    const tail=new THREE.Mesh(new THREE.BoxGeometry(.06,.14,.3),new THREE.MeshBasicMaterial({color:0xff2a2a}));
+    tail.position.set(-cfg.bodyW/2-.02,.72,z);g.add(tail);
+  });
+
+  // rear wing
+  const wing=new THREE.Mesh(new THREE.BoxGeometry(.5,.12,cfg.spoilerW),dark);
+  wing.position.set(-cfg.bodyW/2-.18,cfg.wingY,0);wing.castShadow=true;g.add(wing);
+  const wingLip=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,cfg.spoilerW),paint);
+  wingLip.position.set(-cfg.bodyW/2-.42,cfg.wingY+.13,0);g.add(wingLip);
+  [-cfg.spoilerW*.36,cfg.spoilerW*.36].forEach(z=>{
+    const strut=new THREE.Mesh(new THREE.BoxGeometry(.1,cfg.wingY-.85,.1),metal);
+    strut.position.set(-cfg.bodyW/2-.08,(cfg.wingY+.85)/2,z);g.add(strut);
+  });
+
+  // side skirts
+  [-1,1].forEach(s=>{
+    const skirt=new THREE.Mesh(new THREE.BoxGeometry(cfg.bodyW*.72,.12,.1),dark);
+    skirt.position.set(0,.38,s*(cfg.bodyD/2+.01));g.add(skirt);
+  });
+
+  scene.add(g);return g;
+}
+let playerMesh=makeCar(selectedColor,selectedCar);
+const botMesh=makeCar(0xff8a2a,'viper');
+
+// Exhaust flames and boost particles
+const flameGroup=new THREE.Group();scene.add(flameGroup);flameGroup.visible=false;
+const flameMats=[];
+[-.5,.5].forEach(z=>{
+  const mat=new THREE.MeshBasicMaterial({color:0xffa22e,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+  const flame=new THREE.Mesh(new THREE.ConeGeometry(.3,1.7,10),mat);
+  flame.rotation.z=Math.PI/2;
+  flame.position.set(-2.15,.58,z);
+  flameGroup.add(flame);flameMats.push({mesh:flame,mat});
+});
+const boostLight=new THREE.PointLight(0xff7a18,0,8,2);
+boostLight.position.set(-2,1,0);flameGroup.add(boostLight);
+
+const PCOUNT=90;
+const pGeo=new THREE.BufferGeometry();
+const pPos=new Float32Array(PCOUNT*3);
+for(let i=0;i<PCOUNT;i++){pPos[i*3+1]=-100;}
+pGeo.setAttribute('position',new THREE.BufferAttribute(pPos,3));
+const pMat=new THREE.PointsMaterial({color:0xffa22e,size:.5,transparent:true,opacity:.95,
+  blending:THREE.AdditiveBlending,depthWrite:false,sizeAttenuation:true});
+const particles=new THREE.Points(pGeo,pMat);scene.add(particles);
+const pData=Array.from({length:PCOUNT},()=>({life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0}));
+let pCursor=0, spawnAcc=0;
+function spawnBoostParticle(){
+  const d=pData[pCursor];pCursor=(pCursor+1)%PCOUNT;
+  const fx=Math.sin(player.yaw), fz=Math.cos(player.yaw);
+  d.life=.55+Math.random()*.35;
+  d.x=player.x-fx*2.1+(Math.random()-.5)*.9;
+  d.y=player.y+.55+Math.random()*.5;
+  d.z=player.z-fz*2.1+(Math.random()-.5)*1.1;
+  d.vx=-fx*(4+Math.random()*3)+(Math.random()-.5)*2;
+  d.vy=1.5+Math.random()*2.5;
+  d.vz=-fz*(4+Math.random()*3)+(Math.random()-.5)*2;
+}
+function updateBoostFX(dt){
+  flameGroup.visible=!!player.isBoosting;
+  flameGroup.position.set(player.x,player.y,player.z);
+  flameGroup.rotation.y=player.yaw-Math.PI/2;
+  if(player.isBoosting){
+    flameMats.forEach((f,i)=>{
+      f.mesh.scale.y=.85+Math.random()*.7;
+      f.mesh.scale.x=f.mesh.scale.z=.8+Math.random()*.45;
+      f.mat.opacity=.75+Math.random()*.25;
+      f.mat.color.setHex(i?0xffd36a:0xff6a00);
+    });
+    boostLight.intensity=2.2+Math.random()*1.1;
+    spawnAcc+=dt;
+    while(spawnAcc>.018){spawnBoostParticle();spawnAcc-=.018;}
+  } else {
+    boostLight.intensity=0;spawnAcc=0;
+  }
+  for(let i=0;i<PCOUNT;i++){
+    const d=pData[i];
+    if(d.life>0){
+      d.life-=dt;
+      d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;
+      d.vy+=4*dt;
+    } else {d.y=-100;}
+    pPos[i*3]=d.x;pPos[i*3+1]=d.y;pPos[i*3+2]=d.z;
+  }
+  pGeo.attributes.position.needsUpdate=true;
+}
+
+// Boost pads around the edges
+const boostPads=[];
+const padGeo=new THREE.CylinderGeometry(1.55,1.55,.18,20);
+const padMat=new THREE.MeshPhongMaterial({color:0xffa22e,emissive:0xff7000,emissiveIntensity:.9});
+const padPositions=[];
+for(let x=-30;x<=30;x+=10){padPositions.push([x,-ARENA_Z+2.4]);padPositions.push([x,ARENA_Z-2.4]);}
+for(let z=-15;z<=15;z+=15){padPositions.push([-ARENA_X+2.8,z]);padPositions.push([ARENA_X-2.8,z]);}
+padPositions.forEach(([x,z])=>{
+  const m=new THREE.Mesh(padGeo,padMat);
+  m.position.set(x,.12,z);scene.add(m);
+  boostPads.push({x,z,mesh:m,timer:0});
+});
+
+const player={x:-20,y:0,z:0,yaw:Math.PI/2,speed:0,vy:0,onGround:true,radius:1.5,boost:34,isBoosting:false,jumps:0,onWall:null,wallCooldown:0,drifting:false};
+const bot={x:20,y:0,z:0,yaw:-Math.PI/2,speed:0,vy:0,onGround:true,radius:1.5};
+
+const AI_LEVELS={
+  easy:{speed:14,accel:13,turn:1.9,offset:7.5},
+  medium:{speed:20,accel:22,turn:2.8,offset:5.5},
+  hard:{speed:27,accel:32,turn:4.0,offset:4.2}
+};
+
+let jumpHeldPrev=false;
+const keys={};
+addEventListener('keydown',e=>{keys[e.code]=true;if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault()});
+addEventListener('keyup',e=>keys[e.code]=false);
+
+// Gamepad state
+let padSteer=0, padThrottle=0, padJump=false, padBoost=false, padDrift=false, padCamPrev=false;
+function deadzone(v){return Math.abs(v)<.16?0:(v-Math.sign(v)*.16)/.84}
+function pollGamepad(){
+  padSteer=0;padThrottle=0;padJump=false;padBoost=false;padDrift=false;
+  if(!navigator.getGamepads)return;
+  const gp=[...navigator.getGamepads()].find(g=>g&&g.connected);
+  if(!gp)return;
+  const ax=gp.axes[0]||0, ay=gp.axes[1]||0;
+  padSteer=deadzone(ax);
+  const rt=gp.buttons[7]?gp.buttons[7].value:0;
+  const lt=gp.buttons[6]?gp.buttons[6].value:0;
+  padThrottle=Math.max(-1,Math.min(1,deadzone(-ay)+rt-lt));
+  padJump=!!(gp.buttons[0]&&gp.buttons[0].pressed);
+  padBoost=!!((gp.buttons[1]&&gp.buttons[1].pressed)||(gp.buttons[5]&&gp.buttons[5].pressed));
+  padDrift=!!(gp.buttons[2]&&gp.buttons[2].pressed);
+  const camPressed=!!(gp.buttons[3]&&gp.buttons[3].pressed);
+  if(camPressed&&!padCamPrev)toggleCamera();
+  padCamPrev=camPressed;
+}
+addEventListener('gamepadconnected',()=>flash('تم ربط يد التحكم 🎮','#7bc0ff'));
+addEventListener('gamepaddisconnected',()=>flash('انفصلت يد التحكم','#ff9d3d'));
+
+let blueScore=0, orangeScore=0, timeLeft=120, running=false, last=performance.now();
+let gameMode='ai', difficulty='medium';
+let cameraMode='ball';
+let camYaw=Math.PI/2;
+const camBadge=document.getElementById('camBadge');
+const boostFill=document.getElementById('boostFill');
+const difficultyBox=document.getElementById('difficultyBox');
+const blueEl=document.getElementById('blueScore'), orangeEl=document.getElementById('orangeScore'), timerEl=document.getElementById('timer');
+const msg=document.getElementById('msg'), overlay=document.getElementById('overlay'), startBtn=document.getElementById('start');
+
+function resetPositions(){
+  player.x=-20;player.z=0;player.y=0;player.yaw=Math.PI/2;player.speed=0;player.vy=0;player.boost=34;player.onWall=null;player.jumps=0;player.wallCooldown=0;player.vy=0;player.y=0;
+  bot.x=20;bot.z=0;bot.y=0;bot.yaw=-Math.PI/2;bot.speed=0;bot.vy=0;
+  ballState.x=0;ballState.y=BALL_R;ballState.z=0;ballState.vx=0;ballState.vy=0;ballState.vz=0;
+  botMesh.visible=(gameMode==='ai');
+  flameGroup.visible=false;
+  boostPads.forEach(p=>{p.timer=0;p.mesh.visible=true});
+}
+function startGame(){
+  blueScore=orangeScore=0;timeLeft=120;running=true;resetPositions();
+  blueEl.textContent='0';orangeEl.textContent='0';
+  overlay.querySelector('.logo').textContent='ROCKET MINI';
+  overlay.querySelector('.sub').textContent='سيارة، كرة، وهدفان. سجّل أكثر من الخصم قبل نهاية الوقت.';
+  overlay.classList.add('hide');last=performance.now();
+}
+function toggleCamera(){
+  cameraMode=(cameraMode==='ball')?'car':'ball';
+  camBadge.textContent=(cameraMode==='ball')?'🎥 كامرة الكرة':'🚗 كامرة السيارة';
+}
+addEventListener('keydown',e=>{if(e.code==='KeyC'&&!e.repeat)toggleCamera()});
+document.getElementById('camBtn').onclick=toggleCamera;
+
+document.querySelectorAll('#modeRow button').forEach(b=>{
+  b.onclick=()=>{
+    gameMode=b.dataset.mode;
+    document.querySelectorAll('#modeRow button').forEach(x=>x.classList.toggle('selected',x===b));
+    difficultyBox.classList.toggle('hide',gameMode!=='ai');
+  };
+});
+document.querySelectorAll('#diffRow button').forEach(b=>{
+  b.onclick=()=>{
+    difficulty=b.dataset.diff;
+    document.querySelectorAll('#diffRow button').forEach(x=>x.classList.toggle('selected',x===b));
+  };
+});
+function rebuildPlayerCar(){
+  scene.remove(playerMesh);
+  playerMesh.traverse(o=>{
+    if(o.geometry)o.geometry.dispose();
+    if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())}
+  });
+  playerMesh=makeCar(selectedColor,selectedCar);
+  playerMesh.position.set(player.x,player.y,player.z);
+  playerMesh.rotation.y=player.yaw-Math.PI/2;
+}
+document.querySelectorAll('#carRow button').forEach(b=>{
+  b.onclick=()=>{
+    selectedCar=b.dataset.car;
+    document.querySelectorAll('#carRow button').forEach(x=>x.classList.toggle('selected',x===b));
+    rebuildPlayerCar();
+  };
+});
+document.querySelectorAll('#paintRow button').forEach(b=>{
+  b.onclick=()=>{
+    selectedColor=parseInt(b.dataset.color,16);
+    document.querySelectorAll('#paintRow button').forEach(x=>x.classList.toggle('selected',x===b));
+    rebuildPlayerCar();
+  };
+});
+startBtn.onclick=startGame;
+
+function flash(text,color){
+  msg.textContent=text;msg.style.color=color;msg.classList.add('show');
+  setTimeout(()=>msg.classList.remove('show'),900);
+}
+function scoreGoal(who){
+  if(who==='blue'){blueScore++;blueEl.textContent=blueScore;flash('هدف!','#58b6ff')}
+  else{if(gameMode==='ai'){orangeScore++;orangeEl.textContent=orangeScore;flash('هدف الخصم','#ff9d3d')}else{flash('هدف ذاتي!','#ff9d3d')}}
+  resetPositions();
+}
+
+function circleHit(a,b,r){
+  const dx=a.x-b.x,dz=a.z-b.z;
+  return dx*dx+dz*dz < r*r;
+}
+
+function updatePlayer(dt){
+  const carCfg=CAR_MODELS[selectedCar];
+  const keySteer=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+  const keyThrottle=(keys.KeyW?1:0)-(keys.KeyS?1:0);
+  const steer=Math.max(-1,Math.min(1,keySteer+padSteer));
+  const throttle=Math.max(-1,Math.min(1,keyThrottle+padThrottle));
+  const drifting=(keys.KeyX||padDrift)&&player.speed>6&&!player.onWall;
+  const wantBoost=(keys.ShiftLeft||keys.ShiftRight||padBoost)&&player.boost>0&&throttle>=-0.05;
+  const boosting=wantBoost;
+  player.isBoosting=boosting;
+  player.drifting=drifting;
+
+  if(boosting){
+    player.boost=Math.max(0,player.boost-36*dt);
+    player.speed+=62*dt*carCfg.accel;
+  } else if(throttle>0.05) player.speed+=24*dt*carCfg.accel*Math.min(1,throttle);
+  else if(throttle<-0.05) player.speed-=18*dt*Math.min(1,-throttle);
+  else player.speed*=Math.pow(.12,dt);
+
+  const maxNormal=28*carCfg.speed, maxBoost=47*carCfg.speed;
+  if(!boosting&&player.speed>maxNormal) player.speed=Math.max(maxNormal,player.speed-14*dt);
+  player.speed=Math.max(-13,Math.min(maxBoost,player.speed));
+  if(Math.abs(player.speed)<.05)player.speed=0;
+
+  boostPads.forEach(pad=>{
+    if(pad.timer>0){
+      pad.timer-=dt;
+      if(pad.timer<=0){pad.timer=0;pad.mesh.visible=true}
+    } else {
+      const d=Math.hypot(player.x-pad.x,player.z-pad.z);
+      if(d<2.3){
+        player.boost=Math.min(100,player.boost+34);
+        pad.timer=6;pad.mesh.visible=false;
+      }
+    }
+  });
+  boostFill.style.width=player.boost+'%';
+
+  const turn=steer*2.4*carCfg.turn*dt*(.45+Math.min(Math.abs(player.speed)/14,1))*(drifting?1.7:1);
+  if(drifting)player.speed=Math.max(0,player.speed-7*dt);
+  player.yaw-=turn*(player.speed>=0?1:-1);
+
+  const jumpDown=keys.Space||padJump;
+  if(jumpDown&&!jumpHeldPrev){
+    if(player.onWall){
+      player.onWall=null;player.wallCooldown=.45;player.vy=7.5;player.jumps=1;
+    } else if(player.jumps<2){
+      player.vy=(player.jumps===0)?8.5:9.2;
+      if(player.jumps===1&&Math.abs(steer)>.2){player.speed+=6;player.yaw-=steer*.35;}
+      player.jumps++;player.onGround=false;
+    }
+  }
+  jumpHeldPrev=jumpDown;
+
+  if(player.onWall){
+    player.vy=0;player.onGround=false;
+    const climb=Math.max(0,player.speed)*.42-3.4;
+    player.y+=climb*dt;
+    player.y=Math.max(0,Math.min(6.4,player.y));
+    if(player.y<=0){player.onWall=null;player.wallCooldown=.7;}
+  } else {
+    player.vy-=22*dt;player.y+=player.vy*dt;
+    if(player.y<=0){player.y=0;player.vy=0;player.onGround=true;player.jumps=0;}
+  }
+
+  const fx=Math.sin(player.yaw),fz=Math.cos(player.yaw);
+  player.x+=fx*player.speed*dt;
+  player.z+=fz*player.speed*dt;
+  player.x=Math.max(-ARENA_X+2,Math.min(ARENA_X-2,player.x));
+  player.z=Math.max(-ARENA_Z+1.5,Math.min(ARENA_Z-1.5,player.z));
+
+  player.wallCooldown=Math.max(0,player.wallCooldown-dt);
+  player.onWall=null;
+
+  playerMesh.position.set(player.x,player.y,player.z);
+  if(player.onWall){
+    const n={ 'x-':[1,0,0], 'x+':[-1,0,0], 'z-':[0,0,1], 'z+':[0,0,-1] }[player.onWall];
+    const up=new THREE.Vector3(n[0],n[1],n[2]);
+    let fwd=new THREE.Vector3(fx,0,fz);
+    fwd.addScaledVector(up,-fwd.dot(up));
+    if(fwd.lengthSq()<.01)fwd.set(0,0,1);
+    fwd.normalize();
+    const side=new THREE.Vector3().crossVectors(fwd,up).normalize();
+    const up2=new THREE.Vector3().crossVectors(side,fwd).normalize();
+    const m=new THREE.Matrix4().makeBasis(fwd,up2,side);
+    playerMesh.quaternion.setFromRotationMatrix(m);
+  } else {
+    playerMesh.rotation.set(0,player.yaw-Math.PI/2,0);
+  }
+}
+
+function updateBot(dt){
+  // bot tries to get behind the ball relative to player's goal
+  const targetX=ballState.x+AI_LEVELS[difficulty].offset;
+  const targetZ=ballState.z*.7;
+  const dx=targetX-bot.x, dz=targetZ-bot.z;
+  const dist=Math.hypot(dx,dz);
+
+  const lvl=AI_LEVELS[difficulty];
+  if(dist>2){
+    const desired=Math.atan2(dx,dz);
+    let diff=desired-bot.yaw;
+    while(diff>Math.PI)diff-=Math.PI*2;
+    while(diff<-Math.PI)diff+=Math.PI*2;
+    bot.yaw+=diff*Math.min(1,dt*lvl.turn);
+    bot.speed=Math.min(lvl.speed,bot.speed+lvl.accel*dt);
+  } else {
+    bot.speed*=Math.pow(.2,dt);
+  }
+  const fx=Math.sin(bot.yaw),fz=Math.cos(bot.yaw);
+  bot.x+=fx*bot.speed*dt;bot.z+=fz*bot.speed*dt;
+  bot.x=Math.max(-ARENA_X+2,Math.min(ARENA_X-2,bot.x));
+  bot.z=Math.max(-ARENA_Z+1.5,Math.min(ARENA_Z-1.5,bot.z));
+  botMesh.position.set(bot.x,0,bot.z);
+  botMesh.rotation.y=bot.yaw-Math.PI/2;
+}
+
+function carBallCollision(car,speed){
+  const dx=ballState.x-car.x, dz=ballState.z-car.z;
+  const d=Math.hypot(dx,dz);
+  const minD=car.radius+BALL_R;
+  if(d<minD && d>0.001){
+    const nx=dx/d,nz=dz/d;
+    ballState.x=car.x+nx*minD;
+    ballState.z=car.z+nz*minD;
+    const impact=Math.max(11,Math.abs(speed)*1.25);
+    ballState.vx=nx*impact+Math.sin(car.yaw)*Math.max(0,speed)*.35;
+    ballState.vz=nz*impact+Math.cos(car.yaw)*Math.max(0,speed)*.35;
+    ballState.vy=Math.max(ballState.vy,3.2);
+  }
+}
+
+function updateBall(dt){
+  ballState.vy-=20*dt;
+  ballState.x+=ballState.vx*dt;
+  ballState.y+=ballState.vy*dt;
+  ballState.z+=ballState.vz*dt;
+
+  ballState.vx*=Math.pow(.72,dt);
+  ballState.vz*=Math.pow(.72,dt);
+
+  if(ballState.y<BALL_R){
+    ballState.y=BALL_R;
+    if(Math.abs(ballState.vy)>2) ballState.vy=-ballState.vy*.55;
+    else ballState.vy=0;
+    ballState.vx*=Math.pow(.9,dt);ballState.vz*=Math.pow(.9,dt);
+  }
+
+  // side walls
+  if(ballState.z<-ARENA_Z+BALL_R){ballState.z=-ARENA_Z+BALL_R;ballState.vz=Math.abs(ballState.vz)*.8}
+  if(ballState.z>ARENA_Z-BALL_R){ballState.z=ARENA_Z-BALL_R;ballState.vz=-Math.abs(ballState.vz)*.8}
+
+  // end walls / goals
+  if(ballState.x<-ARENA_X+BALL_R){
+    if(Math.abs(ballState.z)<GOAL_Z && ballState.y<GOAL_H){scoreGoal('orange');return}
+    ballState.x=-ARENA_X+BALL_R;ballState.vx=Math.abs(ballState.vx)*.8;
+  }
+  if(ballState.x>ARENA_X-BALL_R){
+    if(Math.abs(ballState.z)<GOAL_Z && ballState.y<GOAL_H){scoreGoal('blue');return}
+    ballState.x=ARENA_X-BALL_R;ballState.vx=-Math.abs(ballState.vx)*.8;
+  }
+
+  ball.position.set(ballState.x,ballState.y,ballState.z);
+  ball.rotation.x+=ballState.vz*dt*.7;
+  ball.rotation.z-=ballState.vx*dt*.7;
+}
+
+function updateCamera(dt){
+  const targetFov=player.isBoosting?70:(cameraMode==='ball'?63:59);
+  let desiredYaw=player.yaw;
+  if(cameraMode==='ball'){
+    const bx=ballState.x-player.x, bz=ballState.z-player.z;
+    const ballYaw=Math.atan2(bx,bz);
+    let rel=ballYaw-player.yaw;
+    while(rel>Math.PI)rel-=Math.PI*2;
+    while(rel<-Math.PI)rel+=Math.PI*2;
+    rel=Math.max(-1.05,Math.min(1.05,rel));
+    desiredYaw=player.yaw+rel;
+  }
+  let dy=desiredYaw-camYaw;
+  while(dy>Math.PI)dy-=Math.PI*2;
+  while(dy<-Math.PI)dy+=Math.PI*2;
+  camYaw+=dy*Math.min(1,dt*3.2);
+
+  const fx=Math.sin(camYaw), fz=Math.cos(camYaw);
+  const dist=player.isBoosting?14.5:13.2;
+  const height=player.isBoosting?9.2:8.6;
+  let tx=player.x-fx*dist, ty=player.y+height, tz=player.z-fz*dist;
+  tx=Math.max(-ARENA_X+1.1,Math.min(ARENA_X-1.1,tx));
+  tz=Math.max(-ARENA_Z+1.1,Math.min(ARENA_Z-1.1,tz));
+  ty=Math.max(6.2,ty);
+
+  let lookX=player.x+fx*8, lookY=player.y+1.5, lookZ=player.z+fz*8;
+  if(cameraMode==='ball'){
+    lookX=lookX*.4+ballState.x*.6;
+    lookY=lookY*.45+(ballState.y+.7)*.55;
+    lookZ=lookZ*.4+ballState.z*.6;
+  }
+
+  const k=Math.min(1,dt*6);
+  camera.position.x+=(tx-camera.position.x)*k;
+  camera.position.y+=(ty-camera.position.y)*k;
+  camera.position.z+=(tz-camera.position.z)*k;
+  camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*4);
+  camera.updateProjectionMatrix();
+  camera.lookAt(lookX,lookY,lookZ);
+}
+
+function update(dt){
+  if(!running) return;
+  // stun ball slightly at kickoff
+  updatePlayer(dt);
+  updateBoostFX(dt);
+  if(gameMode==='ai') updateBot(dt);
+  carBallCollision(player,player.speed);
+  carBallCollision(bot,bot.speed);
+  updateBall(dt);
+  updateCamera(dt);
+
+  timeLeft-=dt;
+  if(timeLeft<=0){
+    timeLeft=0;running=false;
+    const result=blueScore>orangeScore?'فزت! 🏆':blueScore<orangeScore?'خسرت 😅':'تعادل!';
+    overlay.querySelector('.logo').textContent=result;
+    overlay.querySelector('.sub').textContent=`النتيجة النهائية: ${blueScore} - ${orangeScore}`;
+    startBtn.textContent='مباراة جديدة';
+    overlay.classList.remove('hide');
+  }
+  const m=Math.floor(timeLeft/60),s=Math.floor(timeLeft%60);
+  timerEl.textContent=`${m}:${s.toString().padStart(2,'0')}`;
+}
+
+function loop(now){
+  const dt=Math.min((now-last)/1000,.04);last=now;
+  pollGamepad();
+  update(dt);
+  renderer.render(scene,camera);
+  requestAnimationFrame(loop);
+}
+
+resetPositions();
+const startFx=Math.sin(player.yaw), startFz=Math.cos(player.yaw);
+camera.position.set(player.x-startFx*11,6.5,player.z-startFz*11);
+camera.lookAt(player.x+startFx*7,1.2,player.z+startFz*7);
+renderer.render(scene,camera);
+requestAnimationFrame(loop);
+
+
+// Mobile touch controls
+document.querySelectorAll('.tbtn').forEach(btn=>{
+  const code=btn.dataset.key;
+  const press=e=>{
+    e.preventDefault();
+    keys[code]=true;
+    btn.classList.add('pressed');
+    if(btn.setPointerCapture && e.pointerId!==undefined){
+      try{btn.setPointerCapture(e.pointerId)}catch(err){}
+    }
+  };
+  const release=e=>{
+    e.preventDefault();
+    keys[code]=false;
+    btn.classList.remove('pressed');
+  };
+  btn.addEventListener('pointerdown',press);
+  btn.addEventListener('pointerup',release);
+  btn.addEventListener('pointercancel',release);
+  btn.addEventListener('pointerleave',e=>{if(e.buttons===0)release(e)});
+  btn.addEventListener('contextmenu',e=>e.preventDefault());
+});
+
+addEventListener('resize',()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);
+});
+</script>
+</body>
+</html>
